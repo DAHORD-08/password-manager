@@ -86,6 +86,36 @@ class Database:
         with self._connect() as conn:
             return conn.execute(requete).fetchall()
         
+    def del_folder(self, folder_name):
+        """Supprime un folder et tous les identifiants associés."""
+        if not self._validate_master_password():
+            print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
+            return
+        requete = "DELETE FROM folders WHERE name = ?;"
+        with self._connect() as conn:
+            conn.execute(requete, (folder_name,))
+        print(f"[OK] folder '{folder_name}' et ses identifiants associés ont été supprimés.")
+
+    def del_all_folders(self):
+        """Supprime tous les folders et tous les identifiants associés."""
+        if not self._validate_master_password():
+            print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
+            return
+        requete = "DELETE FROM folders;"
+        with self._connect() as conn:
+            conn.execute(requete)
+        print("[OK] Tous les folders et leurs identifiants associés ont été supprimés.")
+
+    def rename_folder(self, old_name, new_name):
+        """Renomme un folder existant."""
+        if not self._validate_master_password():
+            print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
+            return
+        requete = "UPDATE folders SET name = ? WHERE name = ?;"
+        with self._connect() as conn:
+            conn.execute(requete, (new_name, old_name))
+        print(f"[OK] folder '{old_name}' renommé en '{new_name}'.")
+        
     def harvest_all_in_dentifiants_in_folder(self, folder_name):
         """Récupère les identifiants d'un folder spécifique."""
         if not self._validate_master_password():
@@ -99,7 +129,7 @@ class Database:
         with self._connect() as conn:
             return conn.execute(requete, (folder_name,)).fetchall()
         
-    def harvest_primer_in_dentifiants_in_folder(self, folder_name):
+    def harvest_primer_in_identifiants_in_folder(self, folder_name):
         """Récupère les identifiants d'un folder spécifique."""
         if not self._validate_master_password():
             print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
@@ -124,6 +154,44 @@ class Database:
         with self._connect() as conn:
             conn.execute(requete, (service_name, service_url, username, password, folder, note))
         print(f"[OK] Identifiant pour {service_name} ajouté.")
+
+    def modify_identifiant(self, identifiant_id, service_name=None, service_url=None, username=None, password=None, folder=None, note=None):
+        """Modifie un identifiant existant."""
+        if not self._validate_master_password():
+            print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
+            return
+        # Construction dynamique de la requête en fonction des champs à modifier
+        fields = []
+        values = []
+        if service_name:
+            fields.append("service_name = ?")
+            values.append(service_name)
+        if service_url:
+            fields.append("service_url = ?")
+            values.append(service_url)
+        if username:
+            fields.append("username = ?")
+            values.append(username)
+        if password:
+            fields.append("password = ?")
+            values.append(password)
+        if folder:
+            fields.append("id_folder = (SELECT id FROM folders WHERE name = ?)")
+            values.append(folder)
+        if note:
+            fields.append("note = ?")
+            values.append(note)
+        
+        if not fields:
+            print("[ERREUR] Aucun champ à modifier.")
+            return
+        
+        requete = f"UPDATE identifiants SET {', '.join(fields)} WHERE id = ?;"
+        values.append(identifiant_id)
+        
+        with self._connect() as conn:
+            conn.execute(requete, tuple(values))
+        print(f"[OK] Identifiant ID {identifiant_id} modifié.")
 
     def harvest_all_in_all_services(self):
         """Récupère la liste de tous les services stockés."""
@@ -175,7 +243,7 @@ class Database:
         with self._connect() as conn:
             return conn.execute(requete, (service_name,)).fetchall()
         
-    def del_all(self):
+    def del_all_services(self):
         """Supprime tous les identifiants."""
         if not self._validate_master_password():
             print("[ERREUR] Mot de passe maître incorrect. Accès refusé.")
